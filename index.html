@@ -163,6 +163,10 @@
             .control-panel {
                 display: none;
             }
+            
+            #realTimeCounter {
+                display: none !important;
+            }
         }
 
         @media (orientation: landscape) and (max-height: 500px) {
@@ -199,21 +203,25 @@
         </div>
         <div class="input-group">
             <div>数量: <input type="number" id="tipCount" value="300" min="1" max="500"></div>
-            <div>间隔: <input type="number" id="interval" value="100" min="50" max="1000">ms</div>
+            <div>间隔: <input type="number" id="interval" value="50" min="50" max="1000">ms</div>
         </div>
         <div class="stats">
             <div>当前显示: <span id="currentCount">0</span> 个</div>
             <div>总计创建: <span id="totalCount">0</span> 个</div>
+            <div id="realTimeCounter" style="color: #007bff; font-weight: bold; margin-top: 5px;">实时计数: 0/300</div>
         </div>
     </div>
 
     <script>
         const tips = [
             '多喝水哦，保持微笑呀', '每天都要元气满满', '记得吃水果', '保持好心情',
-            '好好爱自己', '我想你了', '梦想成真', '期待下一次见面', '金榜题名', 
-            '顺顺利利', '早点休息', '愿所有烦恼都消失', '别熬夜', '今天过得开心嘛', 
-            '天冷了，多穿衣服', '记得按时吃饭', '工作再忙也要休息', '你是最棒的',
-            '加油，你可以的', '今天也要开心哦', '记得给自己一个拥抱', '世界因你而美好'
+            '好好爱自己', '我想你了', '梦想成真', '期待下一次见面', '金榜题名', '顺顺利利', '早点休息',
+            '愿所有烦恼都消失', '别熬夜', '今天过得开心嘛', '天冷了，多穿衣服', '加油，你是最棒的',
+            '相信自己，一切都会好起来', '今天也要开开心心', '记得按时吃饭', '工作再忙也要照顾好自己',
+            '你值得拥有所有美好', '慢慢来，不着急', '每一天都是新的开始', '保持乐观的心态',
+            '困难只是暂时的', '你比想象中更强大', '今天的努力是为了更好的明天', '记得给自己一个拥抱',
+            '生活很美好，要学会享受', '健康最重要', '适当休息，劳逸结合', '相信明天会更好',
+            '你的笑容很温暖', '保持初心，永远年轻', '每个人都有自己的节奏', '做最好的自己就够了'
         ];
 
         const bgColors = [
@@ -225,6 +233,8 @@
         let totalCreated = 0;
         let isRunning = false;
         let intervalId = null;
+        let realTimeCounterInterval = null;
+        let targetCount = 300;
 
         function getRandomInt(min, max) {
             return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -383,14 +393,45 @@
         }
 
         function updateStats() {
-            const currentCountElement = document.getElementById('current-count');
-            const totalCountElement = document.getElementById('total-count');
+            const currentCountElement = document.getElementById('currentCount');
+            const totalCountElement = document.getElementById('totalCount');
             
             if (currentCountElement) {
                 currentCountElement.textContent = currentTips.length;
             }
             if (totalCountElement) {
                 totalCountElement.textContent = totalCreated;
+            }
+            
+            // 更新实时计数显示
+            updateRealTimeCounter();
+        }
+
+        function updateRealTimeCounter() {
+            const realTimeCounterElement = document.getElementById('realTimeCounter');
+            if (realTimeCounterElement) {
+                realTimeCounterElement.textContent = `实时计数: ${totalCreated}/${targetCount}`;
+            }
+        }
+
+        function startRealTimeCounter() {
+            if (realTimeCounterInterval) {
+                clearInterval(realTimeCounterInterval);
+            }
+            
+            realTimeCounterInterval = setInterval(() => {
+                updateRealTimeCounter();
+                if (totalCreated >= targetCount) {
+                    clearInterval(realTimeCounterInterval);
+                    realTimeCounterInterval = null;
+                }
+            }, 100); // 每100ms更新一次，类似T1.py中的0.1秒间隔
+        }
+
+        function stopRealTimeCounter() {
+            if (realTimeCounterInterval) {
+                clearInterval(realTimeCounterInterval);
+                realTimeCounterInterval = null;
             }
         }
 
@@ -399,15 +440,20 @@
             
             isRunning = true;
             
-            const count = parseInt(document.getElementById('tipCount').value) || 60;
-            const interval = parseInt(document.getElementById('interval').value) || 100;
+            const count = parseInt(document.getElementById('tipCount').value) || 300;
+            const interval = parseInt(document.getElementById('interval').value) || 50;
             
+            targetCount = count;
             let created = 0;
+            
+            // 启动实时计数器
+            startRealTimeCounter();
             
             intervalId = setInterval(() => {
                 if (created >= count) {
                     clearInterval(intervalId);
                     isRunning = false;
+                    stopRealTimeCounter();
                     return;
                 }
                 
@@ -422,6 +468,7 @@
                 intervalId = null;
             }
             isRunning = false;
+            stopRealTimeCounter();
         }
 
         function clearAllTips() {
@@ -434,6 +481,7 @@
             });
             
             currentTips = [];
+            totalCreated = 0;
             updateStats();
         }
 
