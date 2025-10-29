@@ -167,6 +167,48 @@
             #realTimeCounter {
                 display: none !important;
             }
+            
+            /* 移动端性能优化：禁用模糊效果 */
+            .tip {
+                backdrop-filter: none !important;
+                background: rgba(255, 255, 255, 0.95) !important;
+                border: 1px solid rgba(0, 0, 0, 0.1) !important;
+                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15) !important;
+                /* 启用硬件加速但避免过度使用 */
+                transform: translateZ(0);
+                will-change: auto;
+                /* 优化字体渲染 */
+                -webkit-font-smoothing: antialiased;
+                -moz-osx-font-smoothing: grayscale;
+                /* 减少重绘 */
+                contain: layout style paint;
+            }
+            
+            /* 简化动画效果 */
+            .tip {
+                animation: simpleFadeIn 0.3s ease-out !important;
+            }
+            
+            .fade-out {
+                animation: simpleFadeOut 0.3s ease-in forwards !important;
+            }
+            
+            /* 移动端触摸优化 */
+            .tip {
+                touch-action: pan-x pan-y;
+                -webkit-touch-callout: none;
+                -webkit-tap-highlight-color: transparent;
+            }
+        }
+        
+        @keyframes simpleFadeIn {
+            0% { opacity: 0; }
+            100% { opacity: 1; }
+        }
+        
+        @keyframes simpleFadeOut {
+            0% { opacity: 1; }
+            100% { opacity: 0; }
         }
 
         @media (orientation: landscape) and (max-height: 500px) {
@@ -245,6 +287,18 @@
         }
 
         function createTip() {
+            // 移动端性能优化：限制同时显示的弹窗数量
+            const isMobile = window.innerWidth <= 480;
+            const maxTips = isMobile ? 15 : 50; // 移动端最多15个，桌面端最多50个
+            
+            if (currentTips.length >= maxTips) {
+                // 如果超过限制，移除最旧的弹窗
+                const oldestTip = currentTips.shift();
+                if (oldestTip && oldestTip.parentNode) {
+                    oldestTip.parentNode.removeChild(oldestTip);
+                }
+            }
+            
             const tipElement = document.createElement('div');
             tipElement.className = 'tip-container';
             
