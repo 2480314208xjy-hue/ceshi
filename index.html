@@ -2,576 +2,715 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="format-detection" content="telephone=no">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>温馨提示 - 给你最暖心的关怀</title>
-    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D 交互式粒子系统 - 手势控制</title>
     <style>
-        body {
-            margin: 0;
-            padding: 0;
-            font-family: '微软雅黑', Arial, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            overflow: hidden;
-            -webkit-user-select: none;
-            -moz-user-select: none;
-            -ms-user-select: none;
-            user-select: none;
-            -webkit-touch-callout: none;
-            -webkit-tap-highlight-color: transparent;
-        }
-
-        .tip-container {
-            position: fixed;
-            width: clamp(200px, 25vw, 280px);
-            height: clamp(50px, 8vh, 70px);
-            border-radius: 15px;
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-            font-size: clamp(12px, 3.5vw, 16px);
-            font-weight: bold;
-            color: #333;
-            z-index: 1000;
-            animation: fadeInScale 0.5s ease-out;
+        body { margin: 0; overflow: hidden; background-color: #000; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #canvas-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        #video-container { position: absolute; bottom: 20px; right: 20px; width: 160px; height: 120px; z-index: 2; border-radius: 10px; overflow: hidden; border: 2px solid rgba(255, 255, 255, 0.3); transform: scaleX(-1); display: none; } /* Hide video initially or make it optional */
+        #input_video { width: 100%; height: 100%; object-fit: cover; }
+        
+        /* UI Panel */
+        #ui-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 10;
+            background: rgba(20, 20, 30, 0.6);
             backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            -webkit-user-select: none;
-            user-select: none;
-            pointer-events: auto;
-            padding: 8px;
-            box-sizing: border-box;
-        }
-
-        @keyframes fadeInScale {
-            0% {
-                opacity: 0;
-                transform: scale(0.8);
-            }
-            100% {
-                opacity: 1;
-                transform: scale(1);
-            }
-        }
-
-        @keyframes fadeOutScale {
-            0% {
-                opacity: 1;
-                transform: scale(1);
-            }
-            100% {
-                opacity: 0;
-                transform: scale(0.8);
-            }
-        }
-
-        .fade-out {
-            animation: fadeOutScale 0.5s ease-in forwards;
-        }
-
-        .control-panel {
-            position: fixed;
-            top: 10px;
-            left: 10px;
-            width: clamp(280px, 90vw, 350px);
-            max-width: calc(100vw - 20px);
-            background: rgba(255, 255, 255, 0.95);
-            padding: clamp(12px, 3vw, 20px);
+            padding: 20px;
             border-radius: 15px;
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
-            z-index: 2000;
-            backdrop-filter: blur(10px);
-            -webkit-user-select: none;
-            user-select: none;
-            box-sizing: border-box;
-        }
-
-        .control-panel h3 {
-            margin: 0 0 12px 0;
-            color: #333;
-            font-size: clamp(16px, 4vw, 20px);
-            text-align: center;
-        }
-
-        .control-panel button {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
-            border: none;
-            padding: clamp(8px, 2.5vw, 12px) clamp(12px, 4vw, 20px);
-            border-radius: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            width: 220px;
+            transition: transform 0.3s ease;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        #ui-panel.collapsed {
+            width: 40px;
+            height: 40px;
+            padding: 0;
+            border-radius: 50%;
+            overflow: hidden;
+            background: rgba(20, 20, 30, 0.4);
             cursor: pointer;
-            font-size: clamp(12px, 3vw, 14px);
-            margin: 3px;
-            transition: transform 0.2s ease;
-            min-height: 44px;
-            min-width: 44px;
-            -webkit-tap-highlight-color: transparent;
-            touch-action: manipulation;
         }
 
-        .control-panel button:hover,
-        .control-panel button:active {
-            transform: translateY(-2px);
+        #ui-panel.collapsed h2,
+        #ui-panel.collapsed .control-group,
+        #ui-panel.collapsed #status {
+            display: none;
         }
-
-        .button-group {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            gap: 5px;
-            margin-bottom: 10px;
-        }
-
-        .control-panel input {
-            width: clamp(50px, 15vw, 70px);
-            padding: clamp(6px, 1.5vw, 8px);
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            margin: 0 3px;
-            font-size: clamp(12px, 3vw, 14px);
-            text-align: center;
-            min-height: 32px;
-            box-sizing: border-box;
-            -webkit-appearance: none;
-            -moz-appearance: textfield;
-        }
-
-        .input-group {
+        
+        #toggle-btn {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: transparent;
+            border: none;
+            color: white;
+            font-size: 18px;
+            cursor: pointer;
+            z-index: 20;
+            width: 30px;
+            height: 30px;
             display: flex;
             align-items: center;
             justify-content: center;
-            flex-wrap: wrap;
-            gap: 5px;
-            margin: 8px 0;
-            font-size: clamp(12px, 3vw, 14px);
+            border-radius: 50%;
+            transition: transform 0.3s;
+        }
+        
+        #toggle-btn:hover {
+            background: rgba(255,255,255,0.1);
+        }
+        
+        #ui-panel.collapsed #toggle-btn {
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            right: auto;
         }
 
-        .stats {
-            margin-top: 12px;
-            font-size: clamp(10px, 2.5vw, 12px);
-            color: #666;
+        /* Mobile Adjustments */
+        @media (max-width: 600px) {
+            #ui-panel {
+                width: calc(100% - 40px);
+                top: 10px;
+                left: 20px;
+                padding: 15px;
+            }
+            #ui-panel.collapsed {
+                width: 40px;
+                height: 40px;
+                left: 20px;
+                top: 20px;
+            }
+            #video-container {
+                width: 100px;
+                height: 75px;
+                bottom: 70px; /* Above fullscreen button */
+                right: 10px;
+            }
+            #gesture-hint {
+                bottom: 60px;
+                width: 90%;
+                font-size: 12px;
+            }
+            .shape-btn {
+                padding: 12px; /* Larger touch target */
+            }
+        }
+        
+        h2 { margin: 0 0 15px 0; font-size: 18px; font-weight: 600; text-align: center; letter-spacing: 1px; }
+        
+        .control-group { margin-bottom: 15px; }
+        .control-label { display: block; margin-bottom: 8px; font-size: 12px; opacity: 0.8; }
+        
+        /* Shape Buttons */
+        .shape-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .shape-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            padding: 8px;
+            border-radius: 8px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 12px;
+        }
+        .shape-btn:hover { background: rgba(255, 255, 255, 0.2); }
+        .shape-btn.active { background: #007bff; box-shadow: 0 0 10px rgba(0, 123, 255, 0.5); }
+        
+        /* Color Picker */
+        input[type="color"] {
+            width: 100%;
+            height: 35px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            background: transparent;
+        }
+        
+        /* Status & Instructions */
+        #status { font-size: 11px; color: #aaa; margin-top: 10px; text-align: center; }
+        .loading { color: #ffcc00; }
+        .ready { color: #00ff00; }
+        
+        #fullscreen-btn {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            z-index: 10;
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            padding: 10px;
+            border-radius: 50%;
+            color: white;
+            cursor: pointer;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(5px);
+        }
+        
+        #gesture-hint {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 5;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 14px;
+            pointer-events: none;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
             text-align: center;
-            line-height: 1.4;
         }
 
-        @media (max-width: 480px) {
-            .control-panel {
-                display: none;
-            }
-            
-            #realTimeCounter {
-                display: none !important;
-            }
-            
-            /* 移动端性能优化：禁用模糊效果 */
-            .tip {
-                backdrop-filter: none !important;
-                background: rgba(255, 255, 255, 0.95) !important;
-                border: 1px solid rgba(0, 0, 0, 0.1) !important;
-                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15) !important;
-                /* 启用硬件加速但避免过度使用 */
-                transform: translateZ(0);
-                will-change: auto;
-                /* 优化字体渲染 */
-                -webkit-font-smoothing: antialiased;
-                -moz-osx-font-smoothing: grayscale;
-                /* 减少重绘 */
-                contain: layout style paint;
-            }
-            
-            /* 简化动画效果 */
-            .tip {
-                animation: simpleFadeIn 0.3s ease-out !important;
-            }
-            
-            .fade-out {
-                animation: simpleFadeOut 0.3s ease-in forwards !important;
-            }
-            
-            /* 移动端触摸优化 */
-            .tip {
-                touch-action: pan-x pan-y;
-                -webkit-touch-callout: none;
-                -webkit-tap-highlight-color: transparent;
-            }
+        /* Loading Overlay */
+        #loader {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #000;
+            z-index: 100;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            color: white;
         }
-        
-        @keyframes simpleFadeIn {
-            0% { opacity: 0; }
-            100% { opacity: 1; }
+        .spinner {
+            width: 40px; height: 40px;
+            border: 4px solid #333;
+            border-top: 4px solid #fff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
         }
-        
-        @keyframes simpleFadeOut {
-            0% { opacity: 1; }
-            100% { opacity: 0; }
-        }
-
-        @media (orientation: landscape) and (max-height: 500px) {
-            .control-panel {
-                top: 5px;
-                left: 5px;
-                padding: 8px;
-                max-height: calc(100vh - 10px);
-                overflow-y: auto;
-            }
-            
-            .control-panel h3 {
-                font-size: 14px;
-                margin-bottom: 5px;
-            }
-            
-            .button-group {
-                margin-bottom: 5px;
-            }
-            
-            .stats {
-                margin-top: 5px;
-            }
-        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     </style>
 </head>
 <body>
-    <div class="control-panel">
-        <h3>🌟 温馨提示控制台</h3>
-        <div class="button-group">
-            <button onclick="startTips()">开始显示</button>
-            <button onclick="stopTips()">停止显示</button>
-            <button onclick="clearAllTips()">清除所有</button>
-        </div>
-        <div class="input-group">
-            <div>数量: <input type="number" id="tipCount" value="300" min="1" max="500"></div>
-            <div>间隔: <input type="number" id="interval" value="50" min="50" max="1000">ms</div>
-        </div>
-        <div class="stats">
-            <div>当前显示: <span id="currentCount">0</span> 个</div>
-            <div>总计创建: <span id="totalCount">0</span> 个</div>
-            <div id="realTimeCounter" style="color: #007bff; font-weight: bold; margin-top: 5px;">实时计数: 0/300</div>
-        </div>
+
+    <!-- Loading Screen -->
+    <div id="loader">
+        <div class="spinner"></div>
+        <div>正在初始化 3D 引擎与 AI 模型...</div>
+        <div style="font-size: 12px; color: #666; margin-top: 10px;">请允许摄像头权限以启用手势控制</div>
     </div>
 
+    <!-- 3D Canvas -->
+    <div id="canvas-container"></div>
+    
+    <!-- Webcam Feed (Small preview) -->
+    <div id="video-container">
+        <video id="input_video" autoplay playsinline muted></video>
+    </div>
+
+    <!-- UI Panel -->
+    <div id="ui-panel">
+        <button id="toggle-btn" onclick="togglePanel(event)">−</button>
+        <h2>✨ 粒子控制台</h2>
+        
+        <div class="control-group">
+            <span class="control-label">模型选择</span>
+            <div class="shape-grid">
+                <button class="shape-btn active" onclick="setShape('heart')">❤️ 爱心</button>
+                <button class="shape-btn" onclick="setShape('flower')">🌸 花朵</button>
+                <button class="shape-btn" onclick="setShape('saturn')">🪐 土星</button>
+                <button class="shape-btn" onclick="setShape('buddha')">🧘 佛像</button>
+                <button class="shape-btn" onclick="setShape('fireworks')">🎆 烟花</button>
+                <button class="shape-btn" onclick="setShape('sphere')">🔮 球体</button>
+            </div>
+        </div>
+        
+        <div class="control-group">
+            <span class="control-label">粒子颜色</span>
+            <input type="color" id="color-picker" value="#ff0055">
+        </div>
+
+        <div class="control-group">
+            <span class="control-label">摄像头预览</span>
+            <button class="shape-btn" style="width: 100%" onclick="toggleCameraPreview()">切换预览显示</button>
+        </div>
+
+        <div id="status" class="loading">等待摄像头...</div>
+    </div>
+
+    <div id="gesture-hint">👐 张开双手扩散粒子 · 🤏 捏合手指聚集粒子</div>
+
+    <button id="fullscreen-btn" onclick="toggleFullScreen()">⛶</button>
+
+    <!-- Dependencies -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils@0.6/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4/hands.js" crossorigin="anonymous"></script>
+
     <script>
-        const tips = [
-            '多喝水哦，保持微笑呀', '每天都要元气满满', '记得吃水果', '保持好心情',
-            '好好爱自己', '我想你了', '梦想成真', '期待下一次见面', '金榜题名', '顺顺利利', '早点休息',
-            '愿所有烦恼都消失', '别熬夜', '今天过得开心嘛', '天冷了，多穿衣服', '加油，你是最棒的',
-            '相信自己，一切都会好起来', '今天也要开开心心', '记得按时吃饭', '工作再忙也要照顾好自己',
-            '你值得拥有所有美好', '慢慢来，不着急', '每一天都是新的开始', '保持乐观的心态',
-            '困难只是暂时的', '你比想象中更强大', '今天的努力是为了更好的明天', '记得给自己一个拥抱',
-            '生活很美好，要学会享受', '健康最重要', '适当休息，劳逸结合', '相信明天会更好',
-            '你的笑容很温暖', '保持初心，永远年轻', '每个人都有自己的节奏', '做最好的自己就够了'
-        ];
-
-        const bgColors = [
-            'lightpink', 'skyblue', 'lightgreen', 'lavender', 'lightyellow', 'plum',
-            'coral', 'bisque', 'aquamarine', 'mistyrose', 'honeydew', 'lavenderblush', 'oldlace'
-        ];
-
-        let currentTips = [];
-        let totalCreated = 0;
-        let isRunning = false;
-        let intervalId = null;
-        let realTimeCounterInterval = null;
-        let targetCount = 300;
-
-        function getRandomInt(min, max) {
-            return Math.floor(Math.random() * (max - min + 1)) + min;
-        }
-
-        function getRandomElement(array) {
-            return array[Math.floor(Math.random() * array.length)];
-        }
-
-        function createTip() {
-            // 移动端性能优化：限制同时显示的弹窗数量
-            const isMobile = window.innerWidth <= 480;
-            const maxTips = isMobile ? 15 : 50; // 移动端最多15个，桌面端最多50个
+        // Configuration
+        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        const PARTICLE_COUNT = isMobile ? 8000 : 15000; // Reduce count for mobile
+        const PARTICLE_SIZE = isMobile ? 0.12 : 0.08;   // Increase size for visibility
+        let currentShape = 'heart';
+        let targetPositions = [];
+        let particles;
+        let geometry;
+        let material;
+        let scene, camera, renderer;
+        let animationId;
+        
+        // Interaction State
+        let handScale = 1.0;
+        let handSpread = 0.0;
+        let isHandDetected = false;
+        
+        // Initialization
+        window.onload = function() {
+            initThree();
+            initParticles();
+            // Wait for MediaPipe to load
+            checkMediaPipeLoaded();
+            generateTargetPositions('heart');
+            animate();
             
-            if (currentTips.length >= maxTips) {
-                // 如果超过限制，移除最旧的弹窗
-                const oldestTip = currentTips.shift();
-                if (oldestTip && oldestTip.parentNode) {
-                    oldestTip.parentNode.removeChild(oldestTip);
-                }
+            // Mobile orientation hint
+            if (isMobile) {
+                document.getElementById('status').innerText = "移动设备模式: 性能已优化";
             }
+        };
+
+        function checkMediaPipeLoaded() {
+            if (typeof Hands === 'undefined' || typeof Camera === 'undefined') {
+                console.warn("MediaPipe not ready, retrying...");
+                document.getElementById('status').innerText = "正在加载 AI 模型...";
+                setTimeout(checkMediaPipeLoaded, 500);
+            } else {
+                initMediaPipe();
+            }
+        }
+
+        function initThree() {
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x000000, 0.02);
+
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.z = 30;
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            window.addEventListener('resize', onWindowResize, false);
             
-            const tipElement = document.createElement('div');
-            tipElement.className = 'tip-container';
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+            const pointLight = new THREE.PointLight(0xffffff, 1);
+            pointLight.position.set(10, 10, 10);
+            scene.add(pointLight);
+        }
+
+        function initParticles() {
+            geometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(PARTICLE_COUNT * 3);
+            const colors = new Float32Array(PARTICLE_COUNT * 3);
+
+            const color = new THREE.Color(document.getElementById('color-picker').value);
+
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+                positions[i * 3] = (Math.random() - 0.5) * 50;
+                positions[i * 3 + 1] = (Math.random() - 0.5) * 50;
+                positions[i * 3 + 2] = (Math.random() - 0.5) * 50;
+
+                colors[i * 3] = color.r;
+                colors[i * 3 + 1] = color.g;
+                colors[i * 3 + 2] = color.b;
+            }
+
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+            // Custom shader material for better performance and look
+            const sprite = new THREE.TextureLoader().load('https://threejs.org/examples/textures/sprites/disc.png');
+
+            material = new THREE.PointsMaterial({
+                size: PARTICLE_SIZE,
+                map: sprite,
+                vertexColors: true,
+                sizeAttenuation: true,
+                transparent: true,
+                opacity: 0.8,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+
+            particles = new THREE.Points(geometry, material);
+            scene.add(particles);
             
-            const tip = getRandomElement(tips);
-            const bgColor = getRandomElement(bgColors);
+            // Listen to color picker
+            document.getElementById('color-picker').addEventListener('input', (e) => {
+                const newColor = new THREE.Color(e.target.value);
+                const colors = geometry.attributes.color.array;
+                for (let i = 0; i < PARTICLE_COUNT; i++) {
+                    colors[i * 3] = newColor.r;
+                    colors[i * 3 + 1] = newColor.g;
+                    colors[i * 3 + 2] = newColor.b;
+                }
+                geometry.attributes.color.needsUpdate = true;
+            });
+        }
+
+        // Shape Generators
+        function generateTargetPositions(shape) {
+            targetPositions = new Float32Array(PARTICLE_COUNT * 3);
             
-            tipElement.textContent = tip;
-            tipElement.style.backgroundColor = bgColor;
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+                let x, y, z;
+                
+                if (shape === 'heart') {
+                    // Heart Shape
+                    const t = Math.random() * Math.PI * 2;
+                    const r = Math.random(); // volume
+                    // Use a more volumetric heart equation
+                    // x = 16sin^3(t)
+                    // y = 13cos(t) - 5cos(2t) - 2cos(3t) - cos(4t)
+                    // z varies
+                    
+                    // To make it 3D, we can rotate 2D heart or use a specific 3D formula. 
+                    // Let's use a simpler distribution: fill a heart volume.
+                    // Random point in sphere, then reject if not inside heart? Too slow.
+                    // Let's use parametric surface.
+                    
+                    const u = Math.random() * Math.PI * 2;
+                    const v = Math.random() * Math.PI;
+                    
+                    // Simple parametric heart approximation
+                    // x = 16 sin(u)^3 sin(v)^2
+                    // y = (13cos(u) - 5cos(2u) - 2cos(3u) - cos(4u)) * sin(v)^2
+                    // z = 10 * cos(v)
+                    // Scaling down
+                    x = 16 * Math.pow(Math.sin(u), 3) * Math.sin(v);
+                    y = (13 * Math.cos(u) - 5 * Math.cos(2*u) - 2 * Math.cos(3*u) - Math.cos(4*u)) * Math.sin(v);
+                    z = 6 * Math.cos(v);
+                    
+                    x *= 0.5; y *= 0.5; z *= 0.5;
+
+                } else if (shape === 'flower') {
+                    // Rose curve/Flower
+                    const u = Math.random() * Math.PI * 2; // angle
+                    const v = Math.random() * 10; // radius/height mix
+                    const k = 4; // petals
+                    
+                    const r = Math.cos(k * u) * 10 + 2;
+                    
+                    x = r * Math.cos(u);
+                    y = r * Math.sin(u);
+                    z = (Math.random() - 0.5) * 5;
+                    
+                    // Add some depth variation
+                    z += Math.sin(u*k) * 2;
+
+                } else if (shape === 'saturn') {
+                    // Saturn: Sphere + Ring
+                    const isRing = Math.random() > 0.4;
+                    
+                    if (isRing) {
+                        const angle = Math.random() * Math.PI * 2;
+                        const radius = 12 + Math.random() * 6;
+                        x = Math.cos(angle) * radius;
+                        z = Math.sin(angle) * radius;
+                        y = (Math.random() - 0.5) * 0.5; // Flat ring
+                        
+                        // Tilt
+                        const tilt = 0.4;
+                        const ty = y * Math.cos(tilt) - z * Math.sin(tilt);
+                        const tz = y * Math.sin(tilt) + z * Math.cos(tilt);
+                        y = ty; z = tz;
+                    } else {
+                        // Planet
+                        const u = Math.random() * Math.PI * 2;
+                        const v = Math.acos(2 * Math.random() - 1);
+                        const r = 8;
+                        x = r * Math.sin(v) * Math.cos(u);
+                        y = r * Math.sin(v) * Math.sin(u);
+                        z = r * Math.cos(v);
+                    }
+
+                } else if (shape === 'buddha') {
+                    // Approximate Meditating Figure using Primitives
+                    const r = Math.random();
+                    
+                    if (r < 0.25) {
+                        // Head (Sphere)
+                        const u = Math.random() * Math.PI * 2;
+                        const v = Math.acos(2 * Math.random() - 1);
+                        const rad = 2.5;
+                        x = rad * Math.sin(v) * Math.cos(u);
+                        y = rad * Math.sin(v) * Math.sin(u) + 4.5; // Shift up
+                        z = rad * Math.cos(v);
+                    } else if (r < 0.7) {
+                        // Body (Ellipsoid)
+                        const u = Math.random() * Math.PI * 2;
+                        const v = Math.acos(2 * Math.random() - 1);
+                        x = 4 * Math.sin(v) * Math.cos(u);
+                        y = 4.5 * Math.sin(v) * Math.sin(u); // Center around 0
+                        z = 3 * Math.cos(v);
+                    } else {
+                        // Legs/Base (Torus/Disk)
+                        const angle = Math.random() * Math.PI * 2;
+                        const rad = 4 + Math.random() * 3;
+                        x = Math.cos(angle) * rad;
+                        z = Math.sin(angle) * rad;
+                        y = -4 + (Math.random() - 0.5) * 2;
+                    }
+
+                } else if (shape === 'fireworks') {
+                    // Explosion
+                    const u = Math.random() * Math.PI * 2;
+                    const v = Math.acos(2 * Math.random() - 1);
+                    const radius = Math.random() * 20; // Spread out
+                    x = radius * Math.sin(v) * Math.cos(u);
+                    y = radius * Math.sin(v) * Math.sin(u);
+                    z = radius * Math.cos(v);
+                    
+                } else {
+                    // Sphere default
+                    const u = Math.random() * Math.PI * 2;
+                    const v = Math.acos(2 * Math.random() - 1);
+                    const radius = 10;
+                    x = radius * Math.sin(v) * Math.cos(u);
+                    y = radius * Math.sin(v) * Math.sin(u);
+                    z = radius * Math.cos(v);
+                }
+
+                targetPositions[i * 3] = x;
+                targetPositions[i * 3 + 1] = y;
+                targetPositions[i * 3 + 2] = z;
+            }
+        }
+
+        function setShape(shape) {
+            currentShape = shape;
+            generateTargetPositions(shape);
             
-            const tipWidth = Math.min(280, Math.max(200, window.innerWidth * 0.25));
-            const tipHeight = Math.min(70, Math.max(50, window.innerHeight * 0.08));
+            // Update buttons UI
+            document.querySelectorAll('.shape-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+
+        // Animation Loop
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const time = Date.now() * 0.001;
+            const positions = geometry.attributes.position.array;
+
+            // Interaction Factors
+            // If hand is detected, we map hand gestures to particle dynamics
+            // Default scale is 1.0. 
+            // Hand Open -> Increase Scale/Spread
+            // Hand Closed -> Decrease Scale/Contract
             
-            const safeMargin = 10;
-            const maxX = window.innerWidth - tipWidth - safeMargin;
-            const maxY = window.innerHeight - tipHeight - safeMargin;
-            const x = getRandomInt(safeMargin, Math.max(safeMargin, maxX));
-            const y = getRandomInt(safeMargin, Math.max(safeMargin, maxY));
+            let targetScale = isHandDetected ? handScale : 1.0;
+            // Smoothly interpolate current scale logic if needed, but we'll apply directly to positions for responsiveness
             
-            tipElement.style.left = x + 'px';
-            tipElement.style.top = y + 'px';
+            const lerpSpeed = 0.05;
+
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+                const ix = i * 3;
+                const iy = i * 3 + 1;
+                const iz = i * 3 + 2;
+
+                let tx = targetPositions[ix];
+                let ty = targetPositions[iy];
+                let tz = targetPositions[iz];
+
+                // Apply Hand Interaction:
+                // 1. Scale: Expand/Contract based on handScale
+                tx *= targetScale;
+                ty *= targetScale;
+                tz *= targetScale;
+
+                // 2. Spread/Noise: Add chaos based on handSpread (optional)
+                // If handSpread is high (e.g. widely open), add jitter
+                if (handSpread > 0.5) {
+                    tx += (Math.random() - 0.5) * handSpread * 2;
+                    ty += (Math.random() - 0.5) * handSpread * 2;
+                    tz += (Math.random() - 0.5) * handSpread * 2;
+                }
+
+                // Fireworks special animation
+                if (currentShape === 'fireworks') {
+                     // Add simple expansion logic
+                     // For simplicity, fireworks is just a static snapshot here, 
+                     // but we could add velocity. 
+                     // Let's just make them rotate faster.
+                }
+
+                // Interpolate position
+                positions[ix] += (tx - positions[ix]) * lerpSpeed;
+                positions[iy] += (ty - positions[iy]) * lerpSpeed;
+                positions[iz] += (tz - positions[iz]) * lerpSpeed;
+            }
+
+            geometry.attributes.position.needsUpdate = true;
+
+            // Rotate entire system slowly
+            particles.rotation.y += 0.002;
+            if (currentShape === 'saturn') {
+                particles.rotation.z = 0.2; // Tilt
+            } else {
+                particles.rotation.z = 0;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function togglePanel(event) {
+            const panel = document.getElementById('ui-panel');
+            const btn = document.getElementById('toggle-btn');
+            panel.classList.toggle('collapsed');
             
-            addTouchInteraction(tipElement);
-            
-            document.body.appendChild(tipElement);
-            currentTips.push(tipElement);
-            totalCreated++;
-            
-            updateStats();
-            
-            setTimeout(() => {
-                closeTip(tipElement);
-            }, 20000);
+            if (panel.classList.contains('collapsed')) {
+                btn.innerHTML = '⚙️';
+                // Stop propagation to prevent immediate re-opening if we add click listener to panel
+                if(event) event.stopPropagation();
+            } else {
+                btn.innerHTML = '−';
+            }
         }
         
-        function addTouchInteraction(tipElement) {
-            let isDragging = false;
-            let startX, startY, initialX, initialY;
-            
-            // 鼠标/触摸开始事件
-            function handleStart(e) {
-                isDragging = true;
-                
-                // 获取触摸点或鼠标位置
-                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-                
-                startX = clientX;
-                startY = clientY;
-                initialX = parseInt(tipElement.style.left) || 0;
-                initialY = parseInt(tipElement.style.top) || 0;
-                
-                // 提高弹窗层级，确保在拖拽时显示在最前面
-                tipElement.style.zIndex = '1001';
-                
-                // 阻止默认行为
-                e.preventDefault();
+        // Allow clicking the collapsed panel to expand it
+        document.getElementById('ui-panel').addEventListener('click', function(e) {
+            if (this.classList.contains('collapsed')) {
+                togglePanel();
             }
-            
-            // 鼠标/触摸移动事件
-            function handleMove(e) {
-                if (!isDragging) return;
-                
-                // 获取当前触摸点或鼠标位置
-                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-                
-                // 计算移动距离
-                const deltaX = clientX - startX;
-                const deltaY = clientY - startY;
-                
-                // 计算新位置
-                let newX = initialX + deltaX;
-                let newY = initialY + deltaY;
-                
-                // 边界检查，确保弹窗不超出屏幕
-                const tipRect = tipElement.getBoundingClientRect();
-                const maxX = window.innerWidth - tipRect.width;
-                const maxY = window.innerHeight - tipRect.height;
-                
-                newX = Math.max(0, Math.min(newX, maxX));
-                newY = Math.max(0, Math.min(newY, maxY));
-                
-                // 应用新位置
-                tipElement.style.left = newX + 'px';
-                tipElement.style.top = newY + 'px';
-                
-                // 阻止默认行为
-                e.preventDefault();
-            }
-            
-            // 鼠标/触摸结束事件
-            function handleEnd(e) {
-                if (!isDragging) return;
-                
-                isDragging = false;
-                
-                // 恢复正常层级
-                tipElement.style.zIndex = '1000';
-                
-                // 检查是否为点击（移动距离很小）
-                const clientX = e.changedTouches ? e.changedTouches[0].clientX : e.clientX;
-                const clientY = e.changedTouches ? e.changedTouches[0].clientY : e.clientY;
-                
-                const moveDistance = Math.sqrt(
-                    Math.pow(clientX - startX, 2) + Math.pow(clientY - startY, 2)
-                );
-                
-                // 如果移动距离小于10像素，认为是点击，关闭弹窗
-                if (moveDistance < 10) {
-                    closeTip(tipElement);
+        });
+
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen();
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
                 }
             }
-            
-            // 添加事件监听器
-            // 触摸事件（移动端）
-            tipElement.addEventListener('touchstart', handleStart, { passive: false });
-            tipElement.addEventListener('touchmove', handleMove, { passive: false });
-            tipElement.addEventListener('touchend', handleEnd, { passive: false });
-            
-            // 鼠标事件（桌面端）
-            tipElement.addEventListener('mousedown', handleStart);
-            tipElement.addEventListener('mousemove', handleMove);
-            tipElement.addEventListener('mouseup', handleEnd);
-            
-            // 防止拖拽时选中文本
-            tipElement.addEventListener('selectstart', (e) => e.preventDefault());
+        }
+        
+        function toggleCameraPreview() {
+            const video = document.getElementById('video-container');
+            video.style.display = video.style.display === 'none' || video.style.display === '' ? 'block' : 'none';
         }
 
-        function closeTip(tipElement) {
-            if (tipElement && tipElement.parentNode) {
-                tipElement.classList.add('fade-out');
-                
-                setTimeout(() => {
-                    if (tipElement.parentNode) {
-                        tipElement.parentNode.removeChild(tipElement);
-                        
-                        const index = currentTips.indexOf(tipElement);
-                        if (index > -1) {
-                            currentTips.splice(index, 1);
-                        }
-                        
-                        updateStats();
-                    }
-                }, 500);
-            }
-        }
+        // --- MediaPipe Integration ---
+        function initMediaPipe() {
+            const videoElement = document.getElementById('input_video');
+            const statusElement = document.getElementById('status');
+            const loader = document.getElementById('loader');
 
-        function updateStats() {
-            const currentCountElement = document.getElementById('currentCount');
-            const totalCountElement = document.getElementById('totalCount');
-            
-            if (currentCountElement) {
-                currentCountElement.textContent = currentTips.length;
-            }
-            if (totalCountElement) {
-                totalCountElement.textContent = totalCreated;
-            }
-            
-            // 更新实时计数显示
-            updateRealTimeCounter();
-        }
+            const hands = new Hands({locateFile: (file) => {
+                return `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4/${file}`;
+            }});
 
-        function updateRealTimeCounter() {
-            const realTimeCounterElement = document.getElementById('realTimeCounter');
-            if (realTimeCounterElement) {
-                realTimeCounterElement.textContent = `实时计数: ${totalCreated}/${targetCount}`;
-            }
-        }
-
-        function startRealTimeCounter() {
-            if (realTimeCounterInterval) {
-                clearInterval(realTimeCounterInterval);
-            }
-            
-            realTimeCounterInterval = setInterval(() => {
-                updateRealTimeCounter();
-                if (totalCreated >= targetCount) {
-                    clearInterval(realTimeCounterInterval);
-                    realTimeCounterInterval = null;
-                }
-            }, 100); // 每100ms更新一次，类似T1.py中的0.1秒间隔
-        }
-
-        function stopRealTimeCounter() {
-            if (realTimeCounterInterval) {
-                clearInterval(realTimeCounterInterval);
-                realTimeCounterInterval = null;
-            }
-        }
-
-        function startTips() {
-            if (isRunning) return;
-            
-            isRunning = true;
-            
-            const count = parseInt(document.getElementById('tipCount').value) || 300;
-            const interval = parseInt(document.getElementById('interval').value) || 50;
-            
-            targetCount = count;
-            let created = 0;
-            
-            // 启动实时计数器
-            startRealTimeCounter();
-            
-            intervalId = setInterval(() => {
-                if (created >= count) {
-                    clearInterval(intervalId);
-                    isRunning = false;
-                    stopRealTimeCounter();
-                    return;
-                }
-                
-                createTip();
-                created++;
-            }, interval);
-        }
-
-        function stopTips() {
-            if (intervalId) {
-                clearInterval(intervalId);
-                intervalId = null;
-            }
-            isRunning = false;
-            stopRealTimeCounter();
-        }
-
-        function clearAllTips() {
-            stopTips();
-            
-            currentTips.forEach(tip => {
-                if (tip.parentNode) {
-                    tip.parentNode.removeChild(tip);
-                }
+            hands.setOptions({
+                maxNumHands: 1, // Reduce to 1 hand for mobile performance
+                modelComplexity: isMobile ? 0 : 1, // Lite model for mobile
+                minDetectionConfidence: 0.5,
+                minTrackingConfidence: 0.5
             });
-            
-            currentTips = [];
-            totalCreated = 0;
-            updateStats();
+
+            hands.onResults(onResults);
+
+            const camera = new Camera(videoElement, {
+                onFrame: async () => {
+                    await hands.send({image: videoElement});
+                },
+                width: isMobile ? 480 : 640,
+                height: isMobile ? 360 : 480,
+                facingMode: 'user' // Prefer front camera
+            });
+
+            camera.start()
+                .then(() => {
+                    console.log("Camera started");
+                    statusElement.innerText = "摄像头已连接，模型运行中";
+                    statusElement.className = "ready";
+                    loader.style.display = 'none'; // Hide loader
+                })
+                .catch(err => {
+                    console.error(err);
+                    statusElement.innerText = "摄像头访问失败";
+                    loader.innerHTML = "<div style='color:red'>无法访问摄像头<br>请检查权限或使用HTTPS/Localhost</div>";
+                });
         }
 
-        window.addEventListener('load', () => {
-            startTips();
-            
-            setTimeout(() => {
-                stopTips();
-                clearAllTips();
+        function onResults(results) {
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                isHandDetected = true;
                 
-                setTimeout(() => {
-                    window.close();
-                }, 1000);
-            }, 30000);
-        });
+                // Use the first hand for control
+                const landmarks = results.multiHandLandmarks[0];
+                
+                // Calculate "Openness" or "Scale"
+                // Distance between Thumb Tip (4) and Index Tip (8)
+                // Or average distance of fingertips from wrist (0)
+                
+                // Method 1: Thumb-Index Pinch
+                // const thumbTip = landmarks[4];
+                // const indexTip = landmarks[8];
+                // const distance = Math.sqrt(
+                //     Math.pow(thumbTip.x - indexTip.x, 2) + 
+                //     Math.pow(thumbTip.y - indexTip.y, 2)
+                // );
+                
+                // Method 2: Bounding Box / General Hand Size
+                // Let's use distance between Wrist (0) and Middle Finger Tip (12) as a baseline size,
+                // and then check how "spread" the fingers are?
+                // Simpler: Map x-coordinate of hand to rotation? No, user wants "Open/Close" to control "Scale/Diffusion".
+                
+                // Let's use "Pinch" distance for Scale.
+                // 0 = Closed/Pinch -> Small Scale (0.5)
+                // 1 = Open -> Large Scale (2.0)
+                
+                const thumbTip = landmarks[4];
+                const pinkyTip = landmarks[20];
+                 
+                // Distance between thumb and pinky is a good measure of "Open Hand" vs "Fist"
+                const spreadDistance = Math.hypot(thumbTip.x - pinkyTip.x, thumbTip.y - pinkyTip.y);
+                
+                // Normalize: 
+                // Closed fist approx 0.1 or less
+                // Open hand approx 0.4 - 0.5
+                
+                // Map 0.1 -> 0.5 (scale)
+                // Map 0.5 -> 2.0 (scale)
+                
+                let normalized = (spreadDistance - 0.1) / (0.4 - 0.1); // range 0 to 1
+                normalized = Math.max(0, Math.min(1, normalized));
+                
+                handScale = 0.5 + normalized * 1.5; // Scale from 0.5 to 2.0
+                handSpread = normalized; // 0 to 1
+                
+                document.getElementById('status').innerText = `检测到手势 | 缩放: ${handScale.toFixed(2)}`;
 
-        window.addEventListener('resize', function() {
-            clearTimeout(window.resizeTimer);
-            window.resizeTimer = setTimeout(function() {
-                currentTips.forEach(function(tip) {
-                    const currentLeft = parseInt(tip.style.left) || 0;
-                    const currentTop = parseInt(tip.style.top) || 0;
-                    const tipRect = tip.getBoundingClientRect();
-                    
-                    const safeMargin = 10;
-                    const maxX = window.innerWidth - tipRect.width - safeMargin;
-                    const maxY = window.innerHeight - tipRect.height - safeMargin;
-                    
-                    let newLeft = Math.max(safeMargin, Math.min(currentLeft, maxX));
-                    let newTop = Math.max(safeMargin, Math.min(currentTop, maxY));
-                    
-                    tip.style.left = newLeft + 'px';
-                    tip.style.top = newTop + 'px';
-                });
-            }, 100);
-        });
+            } else {
+                isHandDetected = false;
+                document.getElementById('status').innerText = "未检测到手势 - 使用默认显示";
+            }
+        }
     </script>
 </body>
 </html>
